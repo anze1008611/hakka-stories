@@ -1,0 +1,5 @@
+out/*
+!out/分镜表.md
+!out/角色定稿图.png
+!out/熊家婆 Bear Granny.mp4
+__pycache__/
