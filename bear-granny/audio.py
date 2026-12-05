@@ -505,6 +505,55 @@ def limit(st, ceiling_db=-1.3):
     return st * g[None, :]
 
 
+# ---------------------------------------------------------------- 客家话配音
+VO_PAN = dict(narr=0.0, mom=-0.15, sis=0.2, bear=-0.2)
+VO_WET = dict(narr=0.05, mom=0.12, sis=0.12, bear=0.16)   # 对白比旁白多一点房间感
+VO_RMS_DB = -20.0      # 每句先统一到同样的 RMS，再整体按 VO_GAIN 混
+VO_GAIN = 2.0
+DUCK_DEPTH = 0.72      # 配音时音乐压低约 11 dB
+
+
+def vo_track():
+    import wave
+    here = os.path.dirname(os.path.abspath(__file__))
+    irL, irR = reverb_ir()
+    out = np.zeros((2, N), np.float64)
+    mono = np.zeros(N, np.float64)
+    for v in TL.VO:
+        w = wave.open(os.path.join(here, "assets", "vo", v["id"] + ".wav"))
+        assert w.getframerate() == SR
+        x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
+        x *= 10 ** ((VO_RMS_DB - 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)) / 20) * VO_GAIN
+        i = int(round(t_of(v["f0"]) * SR))
+        j = min(N, i + len(x))
+        x = x[: j - i]
+        p = VO_PAN[v["who"]]
+        wet = VO_WET[v["who"]]
+        tailn = min(N - i, len(x) + int(1.2 * SR))
+        l = np.zeros(tailn); r = np.zeros(tailn)
+        l[: len(x)] = x * math.sqrt((1 - p) / 2) * 1.414
+        r[: len(x)] = x * math.sqrt((1 + p) / 2) * 1.414
+        l += fftconvolve(x, irL)[:tailn] * wet
+        r += fftconvolve(x, irR)[:tailn] * wet
+        out[0, i:i + tailn] += l
+        out[1, i:i + tailn] += r
+        mono[i:j] += x
+    # 闪避包络：起 20 ms、放 350 ms
+    env = np.abs(mono)
+    a_up, a_dn = math.exp(-1 / (0.02 * SR)), math.exp(-1 / (0.35 * SR))
+    from scipy.signal import lfilter
+    hop = 48
+    e = env[::hop]
+    sm = np.zeros_like(e); acc = 0.0
+    up, dn = a_up ** hop, a_dn ** hop
+    for k, val in enumerate(e):
+        acc = up * acc + (1 - up) * val if val > acc else dn * acc + (1 - dn) * val
+        sm[k] = acc
+    sm = np.repeat(sm, hop)[:N]
+    duck = 1 - DUCK_DEPTH * np.clip(sm / 0.02, 0, 1)
+    return out, duck
+
+
 def master(B):
     irL, irR = reverb_ir()
     L = np.zeros(N, np.float64)
@@ -540,6 +589,13 @@ def master(B):
     st[:, bi:int(T(12) * SR)] = 0
     st[:, bi - int(0.006 * SR):bi] *= np.linspace(1, 0, int(0.006 * SR))[None, :]
     st += blow
+    # 客家话配音：音乐在配音下压低，再加上配音（放在吹灯切断之后，熊在黑暗里说的话才不会被切掉；
+    # 放在滚油前静音门之前，那半拍仍然完全无声）
+    vo, duck = vo_track()
+    st *= duck[None, :]
+    stems = {k: v * duck[None, :] for k, v in stems.items()}
+    st += vo
+    stems["vo"] = vo
     # 吹灯后从下一小节开始的弱音保持（pad 已在 bus 中，从 T(12) 起）
     s0, s1 = TL.SILENCE_BEFORE_OIL
     gate(t_of(s0), t_of(s1))

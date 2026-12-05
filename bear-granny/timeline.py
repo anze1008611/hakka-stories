@@ -115,8 +115,8 @@ SUBS = [
      "Deep in the woods lived Bear Granny, who ate little children."),
     (F(5, 2), F(7, 0), "她抓起锅底灰，把脸抹得乌漆墨黑。",
      "She smeared pot soot all over her face to pass as Grandma."),
-    (F(8, 1), F(9, 1), "“阿姊、老妹，开门喔，外婆来了！”",
-     "\"Open up, girls. Grandma's here!\""),
+    (F(8, 1), F(9, 1), "“开门喔，外婆来了！”",
+     "\"Open up! Grandma's here!\""),
     (F(9, 1), F(10, 0), "阿姊：“伸手进来，给我摸摸？”",
      "Elder sister: \"Put your hand through. Let me feel it.\""),
     (F(10, 0) + 4, F(11, 2), "老妹等不及，拔开了门闩……",
@@ -141,20 +141,58 @@ SUBS = [
      "Bolt the door at dark; never trust a stranger's voice."),
 ]
 
-# 口型：谁在说话（画面据此换嘴型）
-TALK = [
-    ("mom", F(3, 0) + 2, F(3, 3)),
-    ("bear", F(8, 1), F(9, 0)),
-    ("sis", F(9, 1) + 2, F(9, 3)),
-    ("bear", F(11, 3), F(12, 2)),
-    ("sis", F(14, 2), F(15, 0)),
-    ("bear", F(15, 0) + 2, F(15, 2)),
-    ("sis", F(19, 0) + 4, F(20, 2)),
+# ---------------------------------------------------------------- 客家话配音（VoxHakka 四县腔合成）
+# (编号, 角色, 起始帧, 对应字幕序号, 客语原文)。音频在 assets/vo/<编号>.wav，帧长和音量包络在 vo_data.py。
+# 摆放规则：不压在同步点上；07 要在吹灯(368)前说完；14 要在滚油前的静音(668)前说完；13 放在水缸倒地(576)之后。
+from vo_data import VO_DATA
+VO_LINES = [
+    ("01", "narr", F(1, 2),       0, "東江邊个山坑肚，有一隻阿姆同兩姊妹。"),
+    ("02", "mom",  F(2, 3),       1, "天暗愛閂好門，麼人敲門都毋好開！"),
+    ("03", "narr", F(4, 1),       2, "老林肚个熊家婆，專食細人仔。"),
+    ("04", "narr", F(5, 2),       3, "佢抓一把鑊底灰，將面搽到烏漆漆。"),
+    ("05", "bear", F(8, 1) + 3,   4, "開門喔，家婆來了！"),
+    ("06", "sis",  F(9, 1),       5, "手伸入來，分𠊎摸看啊。"),
+    ("07", "narr", F(10, 0) + 4,  6, "老妹等毋得，就拔開了門閂。"),
+    ("08", "bear", F(11, 3),      7, "家婆目珠毋好，看毋得光。"),
+    ("09", "narr", F(13, 0) + 4,  8, "半夜，床尾傳來咬東西个聲。"),
+    ("10", "sis",  F(14, 2),      9, "家婆，你食麼个？"),
+    ("11", "bear", F(15, 1),      9, "炒豆仔。"),
+    ("12", "narr", F(16, 0) + 4, 10, "阿姊講愛去屎缸，熊家婆將索仔綁佢腳。"),
+    ("13", "narr", F(18, 0) + 3, 11, "佢將索仔綁上水缸，爬上大樟樹！"),
+    ("14", "sis",  F(19, 1.75),  12, "家婆，嘴擘大，鳥仔炸好就丟分你！"),
+    ("15", "narr", F(21, 1),     13, "滾油一淋，熊家婆現原形了！"),
+    ("16", "narr", F(22, 1),     14, "天光了，阿姆轉來，緊緊攬等阿姊。"),
+    ("17", "narr", F(24, 0),     15, "天暗愛閂好門，毋好信生份人个聲。"),
 ]
+VO = [dict(id=i, who=w, f0=f0, sub=k, hak=t, f1=f0 + VO_DATA[i]["frames"], env=VO_DATA[i]["env"])
+      for i, w, f0, k, t in VO_LINES]
+
+# 字幕时间跟着配音走：比第一句早 2 帧出现；说完后最多留 10 帧，但不超过原定结束时间
+# （原定时间避开了镜头切换和滚油重击），也不超过下一条字幕
+_sub_times = []
+for k in range(len(SUBS)):
+    vs = [v for v in VO if v["sub"] == k]
+    end = vs[-1]["f1"]
+    _sub_times.append((vs[0]["f0"] - 2, min(end + 10, max(SUBS[k][1], end + 2))))
+for k, (a, b) in enumerate(_sub_times):
+    if k + 1 < len(_sub_times):
+        b = min(b, _sub_times[k + 1][0] - 1)
+    else:
+        b = max(b, SUBS[k][1])
+    SUBS[k] = (a, b, SUBS[k][2], SUBS[k][3])
+
+
+def vo_level(who, f):
+    """who 此刻的配音音量 0..1（逐格“一拍两格”地取），不在说话返回 None。"""
+    for v in VO:
+        if v["who"] == who and v["f0"] <= f < v["f1"]:
+            k = (f - v["f0"]) // 2 * 2
+            return v["env"][min(k, len(v["env"]) - 1)]
+    return None
 
 
 def talking(who, f):
-    return any(w == who and a <= f < b for w, a, b in TALK)
+    return vo_level(who, f) is not None
 
 
 def shot_at(f):

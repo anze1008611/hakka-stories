@@ -7,7 +7,7 @@
 | 目录 | 内容 |
 |------|------|
 | `sanjin-gou/` | 《三斤狗变三伯公》客语动画短片（广东梅县松口民间故事）。项目代码、客语配音和字幕都在这里；成片是 `sanjin-gou/三斤狗变三伯公 客语版.mp4`（1 分 29 秒，1080p，含原曲采样，公开发布前请确认版权），说明见 `sanjin-gou/README.md`。客家山歌原曲是商业录音，没有放进仓库，渲染前要自己放到 `sanjin-gou/assets/song.mp3`。 |
-| `bear-granny/` | 《熊家婆》毛毡剪纸定格风格动画（河源和平客家民间故事），Python 逐格绘制、代码合成配乐。成片是 `bear-granny/out/熊家婆 Bear Granny.mp4`（69 秒，1080p，12fps），另有分镜表和角色定稿图；说明见 `bear-granny/CLAUDE.md`。 |
+| `bear-granny/` | 《熊家婆》毛毡剪纸定格风格动画（河源和平客家民间故事），Python 逐格绘制、代码合成配乐，客家话配音并按配音对口型。成片是 `bear-granny/out/熊家婆 Bear Granny.mp4`（69 秒，1080p，12fps），另有分镜表和角色定稿图；说明见 `bear-granny/CLAUDE.md`。 |
 
 ## 目录结构
 

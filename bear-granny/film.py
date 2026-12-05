@@ -74,10 +74,13 @@ def blink(f, who):
 
 
 def mouth_for(f, who, rest="closed"):
-    if TL.talking(who, f):
-        seq = ["open", "O", "closed", "open", "smile", "O"] if who != "bear" else ["open", "chew", "smirk", "open", "grin"]
-        return seq[int(h01(f // 2, who) * len(seq))]
-    return rest
+    """按客家话配音的音量换嘴型（timeline.vo_level 已按“一拍两格”取样）。"""
+    a = TL.vo_level(who, f)
+    if a is None:
+        return rest
+    if who == "bear":   # 熊：闭着冷笑 → 嚼 → 露牙狞笑；大张嘴留给被烫那一下
+        return "smirk" if a < 0.15 else "chew" if a < 0.5 else "grin"
+    return "closed" if a < 0.15 else "O" if a < 0.5 else "open"
 
 
 def walk(phase, amp=20):
@@ -514,15 +517,14 @@ def shot5(ctx, f):
     ctx.layer(B["main"], 0.9)
     dx = int((ctx.cam[0] - CX0) * 0.1)
     # 阿姊躺在枕头上（头侧放），被子盖住身体
-    talk = TL.talking("sis", f)
     hb = 1 if any(0 <= f - e[0] < 1 for e in TL.events("heart")) else 0
-    head = C._big_head("jie", blink(f, "jie") or "open", "O" if talk and f % 4 < 2 else ("open" if talk else "closed"), "worried", f >= TL.events("crunch")[0][0])
+    head = C._big_head("jie", blink(f, "jie") or "open", mouth_for(f, "sis", "closed"), "worried", f >= TL.events("crunch")[0][0])
     hp = head.scaled(0.62)
     ctx.put(hp, (440 + dx, 556 - hb * 2), 90, tag="jiehead", j=2.0 if f >= TL.events("crunch")[0][0] else 1.0)
     # 床尾：熊家婆只露出黑影的头
     crunch = [e[0] for e in TL.events("crunch")]
-    chewing = any(0 <= f - c < 4 for c in crunch) or TL.talking("bear", f)
-    mouth = ("chew" if f % 2 else "grin") if chewing else "smirk"
+    chewing = any(0 <= f - c < 4 for c in crunch)
+    mouth = mouth_for(f, "bear", ("chew" if f % 2 else "grin") if chewing else "smirk")
     bp = dim_head("half", mouth)
     bpk = bp.scaled(0.62)
     bpos = (1640 + dx, 590 + (2 if chewing and f % 2 else 0))
