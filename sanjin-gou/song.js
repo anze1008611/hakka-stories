@@ -132,7 +132,7 @@ fx.addMono(I.noiseSweep(T(23) - ev.pier, 500, 350, { q: 0.4, pink: true, shape: 
 { const h = I.brassNote(m('D3'), 1.4, { bright: 0.6, seed: 5 }); fx.addMono(h, T(22, 1), 0.22, 0.4); verb.addMono(h, T(22, 1), 0.3); }
 for (const t of ev.knock2) fx.addMono(I.woodTick(0.65), t, 0.55, 0.35);
 for (const f of ev.flatter) fx.addMono(I.thud(90, 0.08), f, 0.4);
-for (const c of [...sc.VO.filter((v) => v.who === 'narr'), ...sc.extraCaps.map((c) => ({ at: c.t }))]) fx.addMono(I.paperFwip(0.9, Math.round(c.at * 10)), c.at - 0.08, 0.1, -0.3);
+for (const c of [...sc.VO.filter((v) => v.who === 'narr').map((v) => ({ at: v.capAt ?? v.at })), ...sc.extraCaps.map((c) => ({ at: c.t }))]) fx.addMono(I.paperFwip(0.9, Math.round(c.at * 10)), c.at - 0.08, 0.1, -0.3);
 
 // ---------- 混音 ----------
 const music = [drums, bass, pad, pluck, suona];

@@ -194,7 +194,7 @@
   // ---------- 字幕、印章 ----------
   function subtitles(ctx, t) {
     let line = null, a0 = 0, a1 = 0;
-    for (const v of S.VO) if (t >= v.at - 0.05 && t < v.end + 0.3) { line = v.zh; a0 = v.at - 0.05; a1 = v.end + 0.3; }
+    for (const v of S.VO) { const s0 = v.capAt ?? v.at - 0.05, s1 = v.capEnd ?? v.end + 0.3; if (t >= s0 && t < s1) { line = v.zh; a0 = s0; a1 = s1; } }
     for (const c of S.extraCaps) if (t >= c.t && t < c.end) { line = c.zh; a0 = c.t; a1 = c.end; }
     if (!line) return;
     const al = Math.min(clamp((t - a0) / 0.12), clamp((a1 - t) / 0.15));
@@ -206,7 +206,7 @@
     ctx.restore();
   }
   function narrCaptions(ctx, t) {
-    for (const v of S.VO) if (v.who === 'narr') G.caption(ctx, { t: v.at - 0.1, end: v.end + 0.6, text: v.hak, x: 70, y: 64, rot: -0.02, size: 50 }, t);
+    for (const v of S.VO) if (v.who === 'narr') G.caption(ctx, { t: v.capAt ?? v.at - 0.1, end: v.capEnd ?? v.end + 0.6, text: v.hak, x: 70, y: 64, rot: -0.02, size: 50 }, t);
     for (const c of S.extraCaps) G.caption(ctx, { t: c.t, end: c.end, text: c.hak, x: 70, y: 64, rot: -0.02, size: 50 }, t);
   }
   function seals(ctx, t) {
