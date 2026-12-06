@@ -14,8 +14,15 @@
   const SAFE = U.safeArea(W, H);
   const WIDE = W / H > 1.2;
   const BPM = 122.56;
-  const clock = makeClock({ bpm: BPM, offset: 0.5 });
-  const { T, BEAT } = clock;
+  const base = makeClock({ bpm: BPM, offset: 0.5 });
+  // 码头镜头加长一小节：第 23 小节（敲门）及以后整体往后挪一小节。
+  // 拍子网格不变，所以原曲采样、鼓点、画面上的跟拍仍然对齐。
+  // 插进来的那一小节在小节号里写作 T(22, 4..8)。
+  const INSERT_AT = 23;
+  const T = (bar, beat = 0) => base.T(bar >= INSERT_AT ? bar + 1 : bar, beat);
+  const eachStep = (b0, b1, steps, fn) => { for (let b = b0; b < b1; b++) for (let s = 0; s < steps; s++) fn(T(b) + (s * base.BAR) / steps, b, s); };
+  const clock = { ...base, T, eachStep };
+  const { BEAT } = clock;
   const DURATION = T(45);
 
   // ---------- 事件 ----------
@@ -52,7 +59,7 @@
     ['14', T(17, 0.25), 'butcher', '肉还係拿转来好！', '肉还是拿回来吧！'],
     ['10', T(18, 0.25), 'sanjin', '该，食兜汤也好。', '那……喝点汤也好。'],
     ['03', T(20, 0.5), 'narr', '年三十暗晡，冷镬冷灶。', '大年夜，冷锅冷灶。'],
-    ['20', T(21, 3), 'narr', '同一只暗晡，松口码头……', '同一天夜里，松口码头……'], // 提前半拍进，跨过码头剪辑点，在第 23 小节敲门前说完
+    ['20', T(22, 0.5), 'narr', '同一只暗晡，松口码头……', '同一天夜里，松口码头……'], // 码头镜头切进来半拍后开口，正常语速，敲门前一小节多说完
     ['16', T(24, 0.75), 'afa', '阿爸！𠊎转来了！', '阿爸！我回来了！'],
     ['04', T(25, 1), 'narr', '倈仔阿发从南洋挖矿转来，担转满满三畚箕花边！', '儿子阿发从南洋挖矿回来，挑回满满三畚箕银元！'],
     ['05', T(29, 2), 'narr', '消息一下就传开了。', '消息一下子就传开了。'],
@@ -62,8 +69,9 @@
     ['06', T(36, 0.5), 'narr', '昨晡日还係三斤狗，今晡日就变成三伯公了。', '昨天还是三斤狗，今天就成了三伯公。'],
     ['07', T(39, 2), 'narr', '穷莫失志，富莫欺人。', '穷莫失志，富莫欺人。'],
   ].map(([id, at, who, hak, zh]) => ({ id, at, who, hak, zh, dur: VC[id].dur, end: at + VC[id].dur, env: VC[id].env }));
-  // 20 号旁白声音先进（J-cut），字幕只在码头镜头里显示：第 22 小节切进来，敲门前收掉
-  Object.assign(VO.find((v) => v.id === '20'), { capAt: T(22), capEnd: T(23) - 0.05 });
+  // 20 号旁白的字幕：码头镜头切进来就出现，说完 0.6 秒后收掉（离敲门还有半秒多）
+  const v20end = VO.find((v) => v.id === '20').end;
+  Object.assign(VO.find((v) => v.id === '20'), { capAt: T(22, 0.25), capEnd: v20end + 0.6 });
   // 某个角色此刻嘴有多张（0..1），由配音音量包络驱动
   const talk = (t, who) => {
     for (const v of VO) if (v.who === who && t >= v.at && t < v.end) { const k = Math.floor((t - v.at) / 0.01); return v.env[Math.min(v.env.length - 1, k)] || 0; }
@@ -86,7 +94,7 @@
   };
   const rows = [];
   const fill = (b0, b1, seq) => { for (let b = b0; b < b1; b++) rows.push([b, 0, 4, seq[(b - b0) % seq.length]]); };
-  fill(7, 19, prog.story); rows.push([19, 0, 3, 'D']); fill(20, 24, prog.night); fill(24, 36, prog.joy); fill(36, 39, prog.smirk);
+  fill(7, 19, prog.story); rows.push([19, 0, 3, 'D']); fill(20, 24, prog.night); rows.push([22, 4, 4, 'Am']); // 插入的码头小节 fill(24, 36, prog.joy); fill(36, 39, prog.smirk);
   const { chords, chordAt } = makeChords(clock, {
     G: { notes: ['G3', 'B3', 'D4'], bass: 'G2' }, Em: { notes: ['E3', 'G3', 'B3'], bass: 'E2' },
     C: { notes: ['G3', 'C4', 'E4'], bass: 'C2' }, D: { notes: ['F#3', 'A3', 'D4'], bass: 'D2' },
