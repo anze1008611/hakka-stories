@@ -330,9 +330,10 @@
     let x, y, rot = 0, pose = 'stand', walk = 0, eyes = 'normal', mouth = mouthOf(t, 'sanjin', 'flat'), brows = 'worried';
     if (t < ev.plank) { x = 640; y = GROUND - 30; }
     else if (t < ev.slip) { const u = (t - ev.plank) / (ev.slip - ev.plank); x = lerp(640, 930, u); y = 840; pose = 'walk'; walk = (t - ev.plank) * 2.2; brows = 'determined'; }
-    else { const a = t - ev.slip; x = 960 + a * 60; y = 880 + Math.min(1, a / 0.35) ** 2 * 260; rot = 0.45 + Math.min(1, a / 0.3) * 0.35; eyes = 'wide'; mouth = 'o'; }
+    else { const a = t - ev.slip; x = 960 + Math.min(a, 0.5) * 60; /* 掉进水沟后只漂一小段，不漂出沟外 */ y = 880 + Math.min(1, a / 0.35) ** 2 * 260; rot = 0.45 + Math.min(1, a / 0.3) * 0.35; eyes = 'wide'; mouth = 'o'; }
     if (t >= ev.slip) {
-      ctx.save(); ctx.beginPath(); ctx.rect(-100, -100, W + 200, 1000); ctx.clip();
+      // 只在水沟里（和地平线以上）画：身子不会穿到岸上
+      ctx.save(); ctx.beginPath(); ctx.rect(-100, -100, W + 200, 740); ctx.moveTo(760, 600); ctx.lineTo(1160, 600); ctx.lineTo(1185, 900); ctx.lineTo(735, 900); ctx.closePath(); ctx.clip();
       P(ctx, { x, y, s: 0.95, rot, pose, walk, style: CAST.sanjin, eyes, mouth, brows, handL: [-160, -380], handR: [160, -390], seed: 400 }, X.patches);
       ctx.restore();
       const a = t - ev.slip - 0.25;
@@ -342,9 +343,10 @@
     }
     if (t >= ev.slip && t < ev.slip + 0.6) { const a = t - ev.slip; ctx.save(); ctx.translate(1060, 520); ctx.rotate(-0.12); const sc = lerp(1.6, 1, ease.outBack(clamp(a / 0.12), 2)); ctx.scale(sc, sc); G.text(ctx, '哧溜！', 0, 0, { size: 150, fam: SERIF, color: '#2F6E9E', align: 'center', stroke: '#F4EDE0', strokeW: 12, alpha: 1 - clamp((a - 0.4) / 0.2) }); ctx.restore(); }
     const sign = t >= ev.godSign;
-    for (const [who, px, i, s, ex] of [['v1', 1470, 0, 0.95, X.liangmao], ['v2', 1700, 1, 0.95, null], ['kid', 1330, 2, 0.6, null]]) {
+    // 三个乡亲拉开站位；最右边的 v2 指天（“神明显灵”），手臂不会横穿 v1 的身子
+    for (const [who, px, i, s, ex] of [['v2', 1805, 1, 0.95, null], ['v1', 1590, 0, 0.95, X.liangmao], ['kid', 1270, 2, 0.6, null]]) {
       const l = sign ? hop(t + i * 0.15, 14) : 0;
-      P(ctx, { x: px, y: GROUND + 40 - l, s, sx: -1, pose: 'stand', style: CAST[who], gesture: sign ? 'point' : t >= ev.slip ? 'clap' : null, eyes: sign ? 'wide' : 'normal', mouth: who === 'v1' ? mouthOf(t, 'v1', sign ? 'open' : 'flat') : sign ? 'open' : 'flat', seed: 620 + i * 30 }, ex);
+      P(ctx, { x: px, y: GROUND + 40 - l, s, sx: -1, pose: 'stand', style: CAST[who], gesture: sign ? (who === 'v2' ? 'pointUp' : 'point') : t >= ev.slip ? 'clap' : null, eyes: sign ? 'wide' : 'normal', mouth: who === 'v1' ? mouthOf(t, 'v1', sign ? 'open' : 'flat') : sign ? 'open' : 'flat', seed: 620 + i * 30 }, ex);
     }
     bubVO(ctx, t, '12', 560, 250, 380, 420);
     bubVO(ctx, t, '09', 780, 330, 870, 470);
